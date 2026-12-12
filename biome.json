@@ -8,6 +8,11 @@
 	"files": {
 		"includes": ["**", "!!**/dist", "!openapi.json"]
 	},
+	"css": {
+		"parser": {
+			"tailwindDirectives": true
+		}
+	},
 	"formatter": {
 		"enabled": false
 	},

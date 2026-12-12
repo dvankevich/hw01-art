@@ -4,6 +4,7 @@ import { EmptyMessage } from './components/EmptyMessage'
 import { ErrorMessage } from './components/ErrorMessage'
 import { Loader } from './components/Loader'
 import { SearchForm } from './components/SearchForm'
+import { ThemeToggle } from './components/ThemeToggle'
 import { useArtworks } from './hooks/useArtworks'
 import { useCardLimit } from './hooks/useCardLimit'
 
@@ -14,11 +15,16 @@ function App() {
   const state = useArtworks(limit, search)
 
   return (
-    <div className="min-h-screen bg-stone-50">
-      <header className="border-b border-stone-200 bg-white">
-        <div className="mx-auto max-w-[1800px] px-4 py-6">
-          <h1 className="text-2xl font-bold text-stone-900">Artworks</h1>
-          <p className="text-stone-600">From the Art Institute of Chicago collection</p>
+    <div className="min-h-screen bg-stone-50 dark:bg-stone-900">
+      <header className="border-b border-stone-200 bg-white dark:border-stone-700 dark:bg-stone-800">
+        <div className="mx-auto flex max-w-[1800px] items-center justify-between gap-4 px-4 py-6">
+          <div>
+            <h1 className="text-2xl font-bold text-stone-900 dark:text-stone-100">Artworks</h1>
+            <p className="text-stone-600 dark:text-stone-400">
+              From the Art Institute of Chicago collection
+            </p>
+          </div>
+          <ThemeToggle />
         </div>
       </header>
       <main className="mx-auto max-w-[1800px] px-4 py-8">

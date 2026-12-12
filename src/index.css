@@ -1,1 +1,4 @@
 @import "tailwindcss";
+
+/* `dark:` follows the `.dark` class on <html> (set by index.html and useTheme), not the media query. */
+@custom-variant dark (&:where(.dark, .dark *));

@@ -17,11 +17,11 @@ export function SearchForm({ onSearch }: { onSearch: (query: string) => void }) 
           onChange={(event) => setText(event.target.value)}
           aria-label="Search by title"
           placeholder="Search by title…"
-          className="min-w-0 flex-1 rounded-lg border border-stone-300 bg-white px-4 py-2 text-stone-900 focus:border-stone-500 focus:outline-none focus:ring-2 focus:ring-stone-300"
+          className="min-w-0 flex-1 rounded-lg border border-stone-300 bg-white px-4 py-2 text-stone-900 focus:border-stone-500 focus:outline-none focus:ring-2 focus:ring-stone-300 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100 dark:placeholder:text-stone-400 dark:focus:ring-stone-600"
         />
         <button
           type="submit"
-          className="rounded-lg bg-stone-800 px-5 py-2 font-medium text-white hover:bg-stone-700 focus:outline-none focus:ring-2 focus:ring-stone-400"
+          className="rounded-lg bg-stone-800 px-5 py-2 font-medium text-white hover:bg-stone-700 focus:outline-none focus:ring-2 focus:ring-stone-400 dark:bg-stone-200 dark:text-stone-900 dark:hover:bg-stone-300"
         >
           Search
         </button>
