@@ -156,3 +156,100 @@ feature 1
 ### Browser check
 
 - Production-сервер (`npm start`, порт 3100). Відкрив і перезавантажив `http://localhost:3100` → 15 карток, 15 з 15 зображень завантажилися, `/api/aic` дав 200, 0 помилок у консолі.
+
+## Feature 2
+
+### Prompt
+
+```text
+feature 2. Пошук
+Додай над каталогом поле пошуку за назвою в ресурсі artworks.
+використай GET /artworks/search для пошуку
+Коли нічого не знайдено, сторінка показує повідомлення про це.
+Готово, коли на сторінці відображаються результати пошуку або повідомлення про відсутність результатів. 
+Перевір результат у браузері: покажи, що перевірив, що побачив і чого не перевірив.
+Якщо в консолі є помилки, наведи їх.
+Перед планом спитай мене про все, що незрозуміло.
+Після затвердження плану спершу створи в NOTES.md розділ «Feature 2» з підрозділами Prompt, Plan changes і Plan.
+У Prompt встав цей промпт без змін.
+У Plan changes перелічи українською, що я просив змінити в плані, або напиши None.
+У Plan встав затверджений план без змін, тільки зроби його заголовки на три рівні нижчими.
+```
+
+### Plan changes
+
+None
+
+### Plan
+
+#### Feature 2: пошук картин за назвою
+
+##### Context
+
+Каталог (Feature 1) показує 3–15 карток з `GET /artworks`. Потрібне поле пошуку над каталогом. Пошук іде за назвою через `GET /artworks/search`. Якщо API не знаходить картин, сторінка показує повідомлення про це.
+
+Рішення з відповідей на питання:
+- Пошук лише за назвою: параметр `query[match][title]=<текст>` (Elasticsearch syntax, параметр `query` в `openapi.json`).
+- Пошук починається після submit: кнопка «Search» або Enter.
+- Кількість результатів: той самий ліміт 3–15 з `useCardLimit`. Якщо поле порожнє, сторінка показує звичайний каталог.
+- Текст інтерфейсу англійською, як у Feature 1.
+
+##### Кроки
+
+1. Додати в `NOTES.md` розділ `## Feature 2` з підрозділами `### Prompt`, `### Plan changes`, `### Plan`.
+   - Prompt: промпт без змін.
+   - Plan changes: «None» або перелік змін українською.
+   - Plan: цей план. Кожен заголовок на 3 рівні нижчий (`#` → `####`, `##` → `#####`).
+2. `src/api/artworks.ts`:
+   - Нова функція `searchArtworks(title, limit, signal)`. URL: `/api/aic/artworks/search` з параметрами `query[match][title]`, `limit`, `fields` (ті самі `FIELDS`). URL будує `URLSearchParams`.
+   - Винести в спільну функцію перевірку `response.ok`, розбір `ApiError` і побудову `imageUrl` (зараз вони в `fetchArtworks`). `fetchArtworks` використовує спільну функцію, поведінка не змінюється.
+   - Proxy змінювати не треба: `/api/aic/*` у `vite.config.ts` і `server.js` вже пересилає будь-який шлях під `/api/v1/`.
+3. `src/hooks/useArtworks.ts`: сигнатура `useArtworks(limit, query)`. Якщо `query.trim()` порожній, hook викликає `fetchArtworks`. Інакше hook викликає `searchArtworks`. `query` додати в залежності `useEffect`.
+4. Новий `src/components/SearchForm.tsx`: `<form role="search">`, `<input type="search">` з `aria-label="Search by title"` і placeholder «Search by title…», кнопка «Search». На submit форма передає `trim()` тексту в `onSearch`.
+5. Новий `src/components/EmptyMessage.tsx`: текст «No artworks found for "<query>".» з `role="status"`.
+6. `src/App.tsx`: стан `query`. `SearchForm` над каталогом у `<main>`. Якщо статус `success` і масив порожній, показати `EmptyMessage`. Інакше сітка карток як зараз.
+
+Тести не додаю: у проєкті немає тестового фреймворку. Commit не роблю, поки ви не попросите.
+
+##### Ризики
+
+- `openapi.json` не описує параметри `fields` і `limit` для `/artworks/search`, а схема `SearchResult` не має полів `artist_display`, `date_display`, `image_id`. Я знаю, що API приймає `fields` і `limit` для search. Я перевірю відповідь у браузері. Якщо API ігнорує `fields`, я зупинюся і повідомлю вас.
+- `ErrorMessage` показує «Failed to load artworks» і для помилки пошуку. Я не змінюю цей текст.
+
+##### Verification
+
+1. `npm run build` і `npm run lint` без помилок.
+2. `npm run dev`. Відкрити сторінку в Chrome через claude-in-chrome.
+3. Ввести «cat» і натиснути «Search». Очікую: картки з «cat» у назві, на кожній зображення, назва, художник, дата, тип. Перевірити мережевий запит до `/api/aic/artworks/search`.
+4. Ввести текст без збігів (наприклад «zzxqvwk») і натиснути Enter. Очікую: «No artworks found for "zzxqvwk".», 0 карток.
+5. Очистити поле і натиснути «Search». Очікую: звичайний каталог.
+6. Під час пошуку: індикатор завантаження (підміна `fetch` із затримкою) і помилка (підміна `fetch`, яка відхиляє запит).
+7. Прочитати консоль (`read_console_messages`). Навести всі помилки.
+8. У звіті: що перевірив, що побачив, чого не перевірив. Додати розділ «Browser check» у `NOTES.md` для Feature 2.
+
+### Code review
+
+`/code-review` знайшов 1 важливу (important) проблему.
+
+1. `src/App.tsx:24`: якщо пошук дав помилку, повторний submit з тим самим текстом не робив нового запиту. `setQuery` отримував той самий рядок, React не оновлював стан, і `useEffect` у `useArtworks.ts` не запускався. Рішення: виправити.
+
+### After review
+
+- Виправити пункт 1 з Code review. `App.tsx` тепер зберігає `{ query, id }`, кожен submit збільшує `id`. Hook `useArtworks` бере об'єкт `search` у залежності `useEffect`, тому кожен submit робить новий запит.
+- Показувати заглушку, якщо зображення немає. Заглушка «No image» вже була для `image_id: null`. Тепер `ArtworkCard` показує заглушку і тоді, коли зображення не завантажилося (`onError`, наприклад HTTP 404).
+
+### Browser check
+
+Браузер: Chrome через claude-in-chrome, `npm run dev`, `http://localhost:5173`, ширина viewport 1568 px. Дії: кліки, введення тексту, Enter, перезавантаження сторінки, JavaScript у сторінці.
+
+- Відкрив сторінку → поле «Search by title…» і кнопка «Search» над каталогом, 15 карток каталогу.
+- Клік у поле, ввів «cat», клік на «Search» → 15 карток, у всіх 15 назвах є «cat», 15 з 15 зображень завантажилися, поля художник, дата, тип заповнені.
+- Потрійний клік у поле, ввів «zzxqvwk», Enter → «No artworks found for "zzxqvwk".», 0 карток, запит `/api/aic/artworks/search?query[match][title]=zzxqvwk&limit=15&fields=...` дав 200.
+- Потрійний клік у поле, Delete, Enter → запит `/api/aic/artworks?limit=15&...` дав 200, 15 карток каталогу.
+- JavaScript у сторінці: затримка `fetch` для search 4 s, submit «water» → «Loading artworks…» і 0 карток, потім 15 карток, перша «Water Lilies».
+- JavaScript у сторінці: імітація помилки мережі для search, submit «tree» → «Failed to load artworks — Failed to fetch (simulated)».
+- Перезавантажив сторінку, JavaScript у сторінці: submit «cat», потім «zzxqvwk» → 15 карток, потім «No artworks found for "zzxqvwk".», у консолі 0 помилок і 0 попереджень.
+- Після виправлень. Перезавантажив сторінку, JavaScript у сторінці: перший запит search дає помилку мережі, submit «tree» → повідомлення про помилку, 0 карток.
+- Після виправлень. JavaScript у сторінці: повторний submit «tree» без зміни тексту → другий запит, 15 карток, повідомлення про помилку зникло.
+- Після виправлень. JavaScript у сторінці: у відповіді для «cat» картка 1 має неіснуючий `image_id`, картка 2 має `image_id: null`, submit «cat» → запит `/iiif/2/does-not-exist-0000/...` дав 404, картки 1 і 2 показують «No image», 13 інших зображень завантажилися, 0 зламаних зображень.
+- Після виправлень. Прочитав консоль → 0 помилок, інструмент не показав повідомлення браузера про 404 зображення.

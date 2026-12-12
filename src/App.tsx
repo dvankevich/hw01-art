@@ -1,12 +1,17 @@
+import { useState } from 'react'
 import { ArtworkCard } from './components/ArtworkCard'
+import { EmptyMessage } from './components/EmptyMessage'
 import { ErrorMessage } from './components/ErrorMessage'
 import { Loader } from './components/Loader'
+import { SearchForm } from './components/SearchForm'
 import { useArtworks } from './hooks/useArtworks'
 import { useCardLimit } from './hooks/useCardLimit'
 
 function App() {
   const limit = useCardLimit()
-  const state = useArtworks(limit)
+  // `id` changes on every submit, so submitting the same text again (e.g. after an error) fetches again.
+  const [search, setSearch] = useState({ query: '', id: 0 })
+  const state = useArtworks(limit, search)
 
   return (
     <div className="min-h-screen bg-stone-50">
@@ -17,9 +22,13 @@ function App() {
         </div>
       </header>
       <main className="mx-auto max-w-[1800px] px-4 py-8">
+        <SearchForm onSearch={(query) => setSearch((prev) => ({ query, id: prev.id + 1 }))} />
         {state.status === 'loading' && <Loader />}
         {state.status === 'error' && <ErrorMessage message={state.message} />}
-        {state.status === 'success' && (
+        {state.status === 'success' && state.artworks.length === 0 && (
+          <EmptyMessage query={search.query} />
+        )}
+        {state.status === 'success' && state.artworks.length > 0 && (
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
             {state.artworks.map((artwork) => (
               <ArtworkCard key={artwork.id} artwork={artwork} />

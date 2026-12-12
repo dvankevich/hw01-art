@@ -1,18 +1,23 @@
+import { useState } from 'react'
 import type { Artwork } from '../api/artworks'
 
 const UNKNOWN = 'Unknown'
 
 export function ArtworkCard({ artwork }: { artwork: Artwork }) {
   const title = artwork.title || 'Untitled'
+  // The image URL can be missing (no image_id) or fail to load (e.g. HTTP 404).
+  const [imageFailed, setImageFailed] = useState(false)
+  const showImage = artwork.imageUrl && !imageFailed
 
   return (
     <article className="flex flex-col overflow-hidden rounded-lg border border-stone-200 bg-white shadow-sm">
       <div className="aspect-[4/3] overflow-hidden bg-stone-100">
-        {artwork.imageUrl ? (
+        {showImage ? (
           <img
-            src={artwork.imageUrl}
+            src={artwork.imageUrl ?? undefined}
             alt={title}
             loading="lazy"
+            onError={() => setImageFailed(true)}
             className="h-full w-full object-cover"
           />
         ) : (

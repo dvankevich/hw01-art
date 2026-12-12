@@ -1,5 +1,6 @@
 // Served by the Vite proxy (vite.config.ts), which forwards to https://api.artic.edu/api/v1.
 const API_URL = '/api/aic/artworks'
+const SEARCH_URL = `${API_URL}/search`
 const FIELDS = [
   'id',
   'title',
@@ -53,11 +54,8 @@ function getIiifBase(iiifUrl: string | undefined): string {
   return base.replace(/\/+$/, '')
 }
 
-export async function fetchArtworks(
-  limit: number,
-  signal?: AbortSignal,
-): Promise<Artwork[]> {
-  const url = `${API_URL}?limit=${limit}&fields=${FIELDS}`
+/** Fetches a list of artworks and adds `imageUrl`. Throws on a non-OK response. */
+async function requestArtworks(url: string, signal?: AbortSignal): Promise<Artwork[]> {
   const response = await fetch(url, { signal })
 
   if (!response.ok) {
@@ -80,4 +78,22 @@ export async function fetchArtworks(
       ? `${iiifBase}/${artwork.image_id}/full/843,/0/default.jpg`
       : null,
   }))
+}
+
+export function fetchArtworks(limit: number, signal?: AbortSignal): Promise<Artwork[]> {
+  return requestArtworks(`${API_URL}?limit=${limit}&fields=${FIELDS}`, signal)
+}
+
+/** Searches artworks by title only (Elasticsearch `match` query on the `title` field). */
+export function searchArtworks(
+  title: string,
+  limit: number,
+  signal?: AbortSignal,
+): Promise<Artwork[]> {
+  const params = new URLSearchParams({
+    'query[match][title]': title,
+    limit: String(limit),
+    fields: FIELDS,
+  })
+  return requestArtworks(`${SEARCH_URL}?${params}`, signal)
 }
