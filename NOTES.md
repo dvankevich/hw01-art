@@ -1,1 +1,133 @@
 # Notes
+
+## Feature 1
+
+### Prompt
+
+```text
+feature 1
+Створи сторінку-каталог з картками картин.
+Дані бери з   Art Institute of Chicago  API  https://api.artic.edu/api/v1/artworks
+Документація API: https://api.artic.edu/docs/
+Стек: Vite + React і Tailwind CSS
+Готово, коли на сторінці: 
+відображені картки 3 - 15(в залежності від розміру екрану) на яких є  зображення, Назва, Художник, Дата і тип твору, індикатор завантаження, повідомлення про помилку.  Поки дані завантажуються, видно індикатор.  Якщо запит не вдався, з'являється повідомлення про помилку.
+Перевір результат у браузері: покажи, що перевірив, що побачив і чого не перевірив.
+Якщо в консолі є помилки, наведи їх.
+Перед планом спитай мене про все, що незрозуміло.
+Після затвердження плану спершу створи в NOTES.md розділ «Feature 1» з підрозділами Prompt, Plan changes і Plan.
+У Prompt встав цей промпт без змін.
+У Plan changes перелічи українською, що я просив змінити в плані, або напиши None.
+У Plan встав затверджений план без змін, тільки зроби його заголовки на три рівні нижчими.
+```
+
+### Plan changes
+
+- Брати документацію API з файлу `openapi.json`, а не з https://api.artic.edu/docs/.
+- Додати до запитів заголовок `AIC-User-Agent` з назвою проєкту і контактним email.
+- Після затвердження плану: замінити oxlint на `@biomejs/biome` як linter.
+- Після затвердження плану: додати proxy у Vite dev server для запитів до API.
+
+### Plan
+
+#### Feature 1: каталог картин з Art Institute of Chicago API
+
+##### Context
+
+Репозиторій `hw01-art` зараз містить лише `README.md` і `NOTES.md`. Потрібна сторінка-каталог із картками картин. Дані приходять з `https://api.artic.edu/api/v1/artworks`. Стек: Vite + React + TypeScript + Tailwind CSS. Сторінка показує 3–15 карток. Кількість карток залежить від ширини екрану. Сторінка також показує індикатор завантаження і повідомлення про помилку.
+
+Рішення з відповідей на питання:
+- Застосунок визначає ліміт запиту за шириною екрану. Якщо ширина переходить межу breakpoint, застосунок робить новий запит.
+- Текст інтерфейсу англійською.
+- TypeScript.
+- Проєкт у корені репозиторію.
+
+##### Кроки
+
+1. Додати в `NOTES.md` розділ `## Feature 1` з підрозділами `### Prompt`, `### Plan changes`, `### Plan`.
+   - Prompt: промпт без змін.
+   - Plan changes: «None» або перелік змін українською.
+   - Plan: цей план. Кожен заголовок на 3 рівні нижчий (`#` → `####`, `##` → `#####`).
+2. Створити шаблон Vite `react-ts` у scratchpad (`npm create vite@latest <tmp> -- --template react-ts`). Скопіювати файли в корінь репозиторію. Не копіювати `README.md` шаблону, щоб не перезаписати наш `README.md`.
+3. Виконати `npm install`. Додати Tailwind CSS v4: `npm install -D tailwindcss @tailwindcss/vite`. Перевірити встановлені версії в `package-lock.json`.
+4. Налаштувати Tailwind: плагін `tailwindcss()` у `vite.config.ts`, `@import "tailwindcss";` у `src/index.css`. Видалити демо-код шаблону (`App.css`, лічильник, логотипи в `src/assets`).
+5. Написати код:
+   - `src/api/artworks.ts`: тип `Artwork`, функція `fetchArtworks(limit, signal)`.
+     - URL: `https://api.artic.edu/api/v1/artworks?limit=N&fields=id,title,artist_display,date_display,artwork_type_title,image_id`. Параметри `limit`, `fields` і назви полів є в `openapi.json`.
+     - Заголовок запиту: `AIC-User-Agent: hw01-art (<contact>)`. Код бере значення `<contact>` зі змінної `VITE_AIC_CONTACT` (`import.meta.env`). Якщо змінна порожня, код надсилає `AIC-User-Agent: hw01-art`.
+     - Додати `.env.example` з рядком `VITE_AIC_CONTACT=` без значення. `.env.local` вже ігнорує `.gitignore` шаблону Vite (`*.local`).
+     - URL зображення: `{config.iiif_url}/{image_id}/full/843,/0/default.jpg`. Базу `iiif_url` брати з відповіді API.
+     - Якщо `response.ok` false, кидати `Error` зі статусом HTTP і полем `detail` з відповіді (схема `Error` в `openapi.json`: `status`, `error`, `detail`).
+   - `src/hooks/useCardLimit.ts`: `matchMedia` на breakpoints Tailwind. Ліміт = колонки × 3 ряди:
+     - < 640px: 1 колонка → 3 картки;
+     - ≥ 640px (`sm`): 2 → 6;
+     - ≥ 1024px (`lg`): 3 → 9;
+     - ≥ 1280px (`xl`): 4 → 12;
+     - ≥ 1536px (`2xl`): 5 → 15.
+   - `src/hooks/useArtworks.ts`: стан `loading | error | success`. `AbortController` скасовує попередній запит, коли ліміт змінюється.
+   - `src/components/ArtworkCard.tsx`: зображення (`loading="lazy"`, `alt` = назва), Title, Artist, Date, Type. Якщо `image_id` null, показати сірий блок «No image».
+   - `src/components/Loader.tsx`: спінер із текстом «Loading artworks…» і `role="status"`.
+   - `src/components/ErrorMessage.tsx`: текст «Failed to load artworks» і причина, `role="alert"`.
+   - `src/App.tsx`: заголовок сторінки, сітка `grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5`.
+6. Оновити `<title>` в `index.html`.
+7. Ваш крок: створіть `.env.local` з рядком `VITE_AIC_CONTACT=<ваш email>`. Якщо ви пропустите цей крок, застосунок працює, але заголовок не містить email.
+
+##### Verification
+
+1. `npm run build` і `npm run lint` без помилок.
+2. `npm run dev`. Відкрити сторінку в Chrome через claude-in-chrome.
+3. Перевірити картки: на кожній є зображення, назва, художник, дата, тип.
+4. Змінити ширину вікна (`resize_window`) на 375, 800, 1100, 1300, 1600 px. Очікую 3, 6, 9, 12, 15 карток.
+5. Індикатор: через `javascript_tool` підмінити `window.fetch` на версію із затримкою 3 s. Змінити ширину через breakpoint. Зробити скриншот індикатора.
+6. Помилка: через `javascript_tool` підмінити `window.fetch` на версію, яка відхиляє запит. Змінити ширину через breakpoint. Зробити скриншот повідомлення про помилку.
+7. Прочитати консоль (`read_console_messages`). Навести всі помилки.
+8. У звіті: що перевірив, що побачив, чого не перевірив.
+
+##### Ризики і рішення
+
+- `curl` до `api.artic.edu` отримав сторінку Cloudflare challenge. Якщо Cloudflare блокує запит з браузера, я зупинюся і повідомлю вас.
+- `openapi.json` не описує формат URL IIIF і поле `config.iiif_url`. Ці дані я беру з моїх знань про API. Я перевірю їх у браузері на кроці 3.
+- Email для `AIC-User-Agent` ви вписуєте самі в `.env.local`. Мій privacy-плагін не дозволяє мені записати ваш email у файли. Змінні `VITE_*` Vite вбудовує в JS bundle, тому email буде видно в зібраному коді сторінки.
+- `AIC-User-Agent` — нестандартний заголовок, тому браузер надсилає CORS preflight (OPTIONS). Якщо сервер відхиляє preflight, я повідомлю вас.
+- `openapi.json` лежить у корені як untracked файл. Я не змінюю його.
+- Тести не додаю: у проєкті немає тестового фреймворку, а завдання його не вимагає.
+- Commit не роблю, поки ви не попросите.
+
+### Code review
+
+`/code-review` знайшов 5 проблем: 4 важливі (important) і 1 дрібну (nit).
+
+1. `src/api/artworks.ts:2` (important): запити до `/api/aic` і `/iiif` обслуговує лише proxy у Vite (`npm run dev`, `npm run preview`). Після розгортання `dist/` на статичному хостингу сторінка показує лише помилку. Рішення: не прийнято. Потрібно вибрати хостинг і налаштувати там proxy.
+2. `src/hooks/useArtworks.ts:17` (important): `.then` не перевіряє `controller.signal.aborted`, тому застаріла відповідь може замінити новий стан. Рішення: виправити.
+3. `src/api/artworks.ts:58` (important): від `config.iiif_url` код брав лише шлях і відкидав хост. Якщо значення відносне або некоректне, `new URL()` кидав помилку, і каталог не показував карток. Рішення: виправити.
+4. `src/hooks/useCardLimit.ts:7` (important): breakpoints у JS були в px, а в Tailwind 4 вони в rem. Якщо користувач змінить розмір шрифту браузера, кількість карток не збігається з кількістю колонок. Рішення: виправити.
+5. `vite.config.ts:10` (nit): змінна з email має префікс `VITE_`. Якщо клієнтський код звернеться до неї, email потрапить у JS bundle. Рішення: не прийнято. Перейменування потребує зміни в `.env.local`.
+
+### After review
+
+- Виправити пункти 2, 3 і 4 з Code review.
+  - Пункт 2: `.then` у `useArtworks.ts` виходить, якщо запит скасовано.
+  - Пункт 3: нова функція `getIiifBase` у `artworks.ts`. Порожнє або некоректне значення дає `/iiif/2`, інший хост дає повний URL.
+  - Пункт 4: breakpoints у `useCardLimit.ts` тепер `40rem`, `64rem`, `80rem`, `96rem`.
+
+### Browser check
+
+Браузер: Chrome через claude-in-chrome. Кліків і введення тексту не було. Дії: відкриття або перезавантаження сторінки, зміна розміру вікна, JavaScript у сторінці.
+
+- До proxy. Відкрив `http://localhost:5173` → повідомлення «Failed to load artworks / Failed to fetch», 0 карток.
+- До proxy. Перезавантажив сторінку і прочитав мережеві запити → `OPTIONS` до `api.artic.edu` повертає 403. Інструмент не показав помилок у консолі.
+- До proxy. Виконав у сторінці `fetch` до API без заголовка `AIC-User-Agent` і з ним → обидва запити дали «Failed to fetch».
+- До proxy. Підмінив `fetch` на тестові дані і змінив розмір вікна на 375 px → viewport лишився 1920 px, 15 карток. `resize_window` не змінює viewport.
+- До proxy. Відкрив сторінку в `iframe` з тестовими даними, ширини 375 / 800 / 1100 / 1300 / 1600 px → 3 / 6 / 9 / 12 / 15 карток, 1 / 2 / 3 / 4 / 5 колонок.
+- До proxy. Тестова відповідь із затримкою 4 s → «Loading artworks…», 0 карток, потім 9 карток.
+- До proxy. Тестова помилка мережі → «Failed to load artworks — TypeError: Failed to fetch (mock)».
+- До proxy. Тестова відповідь HTTP 500 з `detail` → «Failed to load artworks — HTTP 500: Mock detail».
+- Proxy лише для API. Перезавантажив сторінку → 15 карток зі справжніми даними, але 15 запитів зображень IIIF дали `net::ERR_BLOCKED_BY_ORB`.
+- Proxy для API і `/iiif`. Перезавантажив сторінку → 15 карток, 15 з 15 зображень завантажилися, 0 помилок у консолі. Один запит `/api/aic` скасовано (`ERR_ABORTED`) через `StrictMode`.
+- Proxy для API і `/iiif`. Виміряв блок зображення → `aspect-ratio: 4 / 3`, але висота 714 px при ширині 332 px. Зображення різної висоти.
+- Proxy для API і `/iiif`. Справжні дані в `iframe`, ширини 375 / 800 / 1100 / 1300 / 1600 px → 3 / 6 / 9 / 12 / 15 карток, 1 / 2 / 3 / 4 / 5 колонок.
+- Proxy для API і `/iiif`. Справжні дані, затримка `fetch` 4 s → «Loading artworks…», 0 карток, потім 9 карток.
+- Proxy для API і `/iiif`. Імітація помилки мережі → «Failed to load artworks — Failed to fetch (simulated)».
+- Після `overflow-hidden`. Перезавантажив сторінку → у всіх 15 блоків зображень пропорція 1.333, 15 з 15 зображень завантажилися, 0 помилок у консолі.
+- Після виправлень з рев'ю. Перезавантажив сторінку (її віддав інший процес Vite, PID 16580) → 15 карток, 15 з 15 зображень. Тест ширин в `iframe` з перевіркою кожні 300 ms показав розбіжності між кількістю карток і колонок.
+- Після виправлень з рев'ю, мій сервер. Перезавантажив сторінку. `iframe`, ширини 375 / 639 / 640 / 1023 / 1024 / 1279 / 1280 / 1535 / 1536 px, очікування 2.5 s → карток щоразу колонки × 3, від 3 до 15. 0 помилок у консолі.
