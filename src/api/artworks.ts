@@ -1,31 +1,75 @@
 // Served by the Vite proxy (vite.config.ts), which forwards to https://api.artic.edu/api/v1.
 const API_URL = '/api/aic/artworks'
 const SEARCH_URL = `${API_URL}/search`
-const FIELDS = [
+// Only the fields the card shows.
+const FIELDS = ['id', 'title', 'artist_title', 'date_display', 'image_id'].join(',')
+// Fields for the detail modal.
+const DETAIL_FIELDS = [
   'id',
   'title',
   'artist_display',
   'date_display',
+  'place_of_origin',
+  'medium_display',
+  'dimensions',
+  'description',
+  'short_description',
+  'credit_line',
+  'gallery_title',
+  'is_on_view',
   'artwork_type_title',
+  'department_title',
   'image_id',
+  'thumbnail',
 ].join(',')
 
 export interface Artwork {
   id: number
   title: string | null
-  artist_display: string | null
+  artist_title: string | null
   date_display: string | null
-  artwork_type_title: string | null
   image_id: string | null
   /** Full image URL built from `image_id` and the IIIF base URL, or null. */
   imageUrl: string | null
 }
 
+export interface ArtworkDetail {
+  id: number
+  title: string | null
+  artist_display: string | null
+  date_display: string | null
+  place_of_origin: string | null
+  medium_display: string | null
+  dimensions: string | null
+  /** HTML markup: sanitize before rendering. */
+  description: string | null
+  short_description: string | null
+  credit_line: string | null
+  gallery_title: string | null
+  is_on_view: boolean | null
+  artwork_type_title: string | null
+  department_title: string | null
+  image_id: string | null
+  thumbnail: { alt_text?: string | null } | null
+  /** Full image URL built from `image_id` and the IIIF base URL, or null. */
+  imageUrl: string | null
+}
+
 type ApiArtwork = Omit<Artwork, 'imageUrl'>
+type ApiArtworkDetail = Omit<ArtworkDetail, 'imageUrl'>
+
+interface ApiConfig {
+  iiif_url?: string
+}
 
 interface ArtworksResponse {
   data: ApiArtwork[]
-  config?: { iiif_url?: string }
+  config?: ApiConfig
+}
+
+interface ArtworkDetailResponse {
+  data: ApiArtworkDetail
+  config?: ApiConfig
 }
 
 interface ApiError {
@@ -54,8 +98,12 @@ function getIiifBase(iiifUrl: string | undefined): string {
   return base.replace(/\/+$/, '')
 }
 
-/** Fetches a list of artworks and adds `imageUrl`. Throws on a non-OK response. */
-async function requestArtworks(url: string, signal?: AbortSignal): Promise<Artwork[]> {
+function buildImageUrl(imageId: string | null, config: ApiConfig | undefined): string | null {
+  return imageId ? `${getIiifBase(config?.iiif_url)}/${imageId}/full/843,/0/default.jpg` : null
+}
+
+/** Fetches JSON. Throws an Error with the HTTP status and API detail on a non-OK response. */
+async function requestJson<T>(url: string, signal?: AbortSignal): Promise<T> {
   const response = await fetch(url, { signal })
 
   if (!response.ok) {
@@ -69,14 +117,15 @@ async function requestArtworks(url: string, signal?: AbortSignal): Promise<Artwo
     throw new Error(`HTTP ${response.status}${detail ? `: ${detail}` : ''}`)
   }
 
-  const body = (await response.json()) as ArtworksResponse
-  const iiifBase = getIiifBase(body.config?.iiif_url)
+  return (await response.json()) as T
+}
 
+/** Fetches a list of artworks and adds `imageUrl`. Throws on a non-OK response. */
+async function requestArtworks(url: string, signal?: AbortSignal): Promise<Artwork[]> {
+  const body = await requestJson<ArtworksResponse>(url, signal)
   return body.data.map((artwork) => ({
     ...artwork,
-    imageUrl: artwork.image_id
-      ? `${iiifBase}/${artwork.image_id}/full/843,/0/default.jpg`
-      : null,
+    imageUrl: buildImageUrl(artwork.image_id, body.config),
   }))
 }
 
@@ -96,4 +145,13 @@ export function searchArtworks(
     fields: FIELDS,
   })
   return requestArtworks(`${SEARCH_URL}?${params}`, signal)
+}
+
+/** Fetches one artwork with the fields for the detail modal and adds `imageUrl`. */
+export async function fetchArtworkDetail(id: number, signal?: AbortSignal): Promise<ArtworkDetail> {
+  const body = await requestJson<ArtworkDetailResponse>(
+    `${API_URL}/${id}?fields=${DETAIL_FIELDS}`,
+    signal,
+  )
+  return { ...body.data, imageUrl: buildImageUrl(body.data.image_id, body.config) }
 }

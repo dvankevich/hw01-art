@@ -1,5 +1,7 @@
 import { useState } from 'react'
+import type { Artwork } from './api/artworks'
 import { ArtworkCard } from './components/ArtworkCard'
+import { ArtworkModal } from './components/ArtworkModal'
 import { EmptyMessage } from './components/EmptyMessage'
 import { ErrorMessage } from './components/ErrorMessage'
 import { Loader } from './components/Loader'
@@ -13,6 +15,8 @@ function App() {
   // `id` changes on every submit, so submitting the same text again (e.g. after an error) fetches again.
   const [search, setSearch] = useState({ query: '', id: 0 })
   const state = useArtworks(limit, search)
+  // The open artwork and the card that opened it (focus returns there on close).
+  const [selected, setSelected] = useState<{ artwork: Artwork; trigger: HTMLElement } | null>(null)
 
   return (
     <div className="min-h-screen bg-stone-50 dark:bg-stone-900">
@@ -37,11 +41,23 @@ function App() {
         {state.status === 'success' && state.artworks.length > 0 && (
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
             {state.artworks.map((artwork) => (
-              <ArtworkCard key={artwork.id} artwork={artwork} />
+              <ArtworkCard
+                key={artwork.id}
+                artwork={artwork}
+                onOpen={(artwork, trigger) => setSelected({ artwork, trigger })}
+              />
             ))}
           </div>
         )}
       </main>
+      {selected && (
+        <ArtworkModal
+          key={selected.artwork.id}
+          artwork={selected.artwork}
+          trigger={selected.trigger}
+          onClose={() => setSelected(null)}
+        />
+      )}
     </div>
   )
 }

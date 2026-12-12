@@ -11,6 +11,7 @@
     "start": "node --env-file-if-exists=.env --env-file-if-exists=.env.local --env-file-if-exists=.env.production --env-file-if-exists=.env.production.local server.js"
   },
   "dependencies": {
+    "dompurify": "^3.5.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
