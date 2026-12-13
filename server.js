@@ -2,8 +2,9 @@
 // The AIC servers reject requests without the AIC-User-Agent header (HTTP 403),
 // so the proxy adds it. Keep the routes in sync with the proxy in vite.config.ts.
 //
+// This module only creates the server; start.js makes it listen.
 // Usage: npm run build && npm start
-// Env: AIC_CONTACT (contact for AIC-User-Agent), PORT (default 3000).
+// Env: AIC_CONTACT (contact for AIC-User-Agent), PORT (default 3000, read in start.js).
 // `npm start` loads .env, .env.local, .env.production, .env.production.local
 // (later files win, shell variables win over files), as Vite does in production mode.
 import { createReadStream } from 'node:fs'
@@ -13,8 +14,7 @@ import { extname, join, resolve, sep } from 'node:path'
 import { pipeline, Readable } from 'node:stream'
 
 const PROJECT_NAME = 'hw01-art'
-const DIST_DIR = resolve(import.meta.dirname, 'dist')
-const PORT = Number(process.env.PORT) || 3000
+export const DIST_DIR = resolve(import.meta.dirname, 'dist')
 const UPSTREAM_TIMEOUT_MS = 15_000
 
 /**
@@ -22,7 +22,7 @@ const UPSTREAM_TIMEOUT_MS = 15_000
  * characters fetch() throws and every proxied request fails. Keep in sync with
  * vite.config.ts.
  */
-function getAicUserAgent(rawContact) {
+export function getAicUserAgent(rawContact) {
   const contact = rawContact?.trim()
   if (!contact) return PROJECT_NAME
   if (!/^[\x20-\x7e]+$/.test(contact)) {
@@ -130,7 +130,7 @@ async function fileStat(path) {
   }
 }
 
-async function serveStatic(res, url) {
+async function serveStatic(res, url, distDir) {
   let pathname
   try {
     pathname = decodeURIComponent(url.pathname)
@@ -139,8 +139,8 @@ async function serveStatic(res, url) {
     return
   }
 
-  let filePath = resolve(join(DIST_DIR, pathname))
-  if (filePath !== DIST_DIR && !filePath.startsWith(DIST_DIR + sep)) {
+  let filePath = resolve(join(distDir, pathname))
+  if (filePath !== distDir && !filePath.startsWith(distDir + sep)) {
     sendJson(res, 403, { status: 403, error: 'Forbidden', detail: 'Path outside dist' })
     return
   }
@@ -148,7 +148,7 @@ async function serveStatic(res, url) {
   let info = await fileStat(filePath)
   // Single-page app: paths without a file extension get index.html.
   if (!info && !extname(pathname)) {
-    filePath = join(DIST_DIR, 'index.html')
+    filePath = join(distDir, 'index.html')
     info = await fileStat(filePath)
   }
   if (!info) {
@@ -157,7 +157,7 @@ async function serveStatic(res, url) {
     return
   }
 
-  const isAsset = filePath.startsWith(join(DIST_DIR, 'assets') + sep)
+  const isAsset = filePath.startsWith(join(distDir, 'assets') + sep)
   res.writeHead(200, {
     'content-type': MIME_TYPES[extname(filePath)] ?? 'application/octet-stream',
     'content-length': info.size,
@@ -166,21 +166,21 @@ async function serveStatic(res, url) {
   pipeline(createReadStream(filePath), res, logStreamError)
 }
 
-const server = createServer((req, res) => {
-  if (req.method !== 'GET' && req.method !== 'HEAD') {
-    res.writeHead(405, { allow: 'GET, HEAD' })
-    res.end()
-    return
-  }
-  const url = new URL(req.url ?? '/', 'http://localhost')
-  const route = PROXY_ROUTES.find(({ prefix }) => url.pathname.startsWith(prefix))
-  if (route) {
-    proxy(req, res, route, url)
-  } else {
-    serveStatic(res, url)
-  }
-})
-
-server.listen(PORT, () => {
-  console.log(`Serving ${DIST_DIR} on http://localhost:${PORT}`)
-})
+/** Creates the HTTP server (not listening). `distDir` is configurable for tests. */
+export function createAppServer({ distDir = DIST_DIR } = {}) {
+  const root = resolve(distDir)
+  return createServer((req, res) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      res.writeHead(405, { allow: 'GET, HEAD' })
+      res.end()
+      return
+    }
+    const url = new URL(req.url ?? '/', 'http://localhost')
+    const route = PROXY_ROUTES.find(({ prefix }) => url.pathname.startsWith(prefix))
+    if (route) {
+      proxy(req, res, route, url)
+    } else {
+      serveStatic(res, url, root)
+    }
+  })
+}

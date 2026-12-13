@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv, type ProxyOptions } from 'vite'
@@ -43,5 +44,15 @@ export default defineConfig(({ mode }) => {
     plugins: [react(), tailwindcss()],
     server: { proxy: aicProxy },
     preview: { proxy: aicProxy },
+    test: {
+      environment: 'jsdom',
+      setupFiles: ['./src/test/setup.ts'],
+      include: ['src/**/*.test.{ts,tsx}', 'server.test.js'],
+      coverage: {
+        provider: 'v8',
+        include: ['src/**', 'server.js'],
+        exclude: ['src/main.tsx', 'src/test/**', '**/*.test.*'],
+      },
+    },
   }
 })
