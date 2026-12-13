@@ -17,10 +17,9 @@ describe('ArtworkCard', () => {
   it('shows the image, title, artist and date', () => {
     const { container } = render(<ArtworkCard artwork={artwork} onOpen={vi.fn()} />)
 
-    const button = screen.getByRole('button')
-    expect(button).toHaveTextContent('Nighthawks')
-    expect(button).toHaveTextContent('ArtistEdward Hopper')
-    expect(button).toHaveTextContent('Date1942')
+    expect(screen.getByText('Nighthawks')).toBeInTheDocument()
+    expect(screen.getByRole('article')).toHaveTextContent('ArtistEdward Hopper')
+    expect(screen.getByRole('article')).toHaveTextContent('Date1942')
     const image = container.querySelector('img')
     expect(image).toHaveAttribute('src', artwork.imageUrl)
     expect(image).toHaveAttribute('alt', '')
@@ -34,8 +33,8 @@ describe('ArtworkCard', () => {
         onOpen={vi.fn()}
       />,
     )
-    const button = screen.getByRole('button')
-    expect(button).toHaveTextContent(/^Untitled$/)
+    expect(screen.getByRole('article')).toHaveTextContent(/^Untitled$/)
+    expect(screen.getByRole('button', { name: 'Untitled' })).toBeInTheDocument()
     expect(screen.queryByText('Artist')).toBeNull()
     expect(screen.queryByText('Date')).toBeNull()
   })
@@ -63,13 +62,43 @@ describe('ArtworkCard', () => {
     expect(screen.getByText('No image')).toBeInTheDocument()
   })
 
-  it('calls onOpen with the artwork and the card on click', async () => {
+  it('has one button: the image, named by the title', () => {
+    const { container } = render(<ArtworkCard artwork={artwork} onOpen={vi.fn()} />)
+
+    const button = screen.getByRole('button', { name: 'Nighthawks' })
+    expect(screen.getAllByRole('button')).toEqual([button])
+    expect(button).toContainElement(container.querySelector('img'))
+    expect(button).not.toHaveTextContent('Nighthawks')
+  })
+
+  it('calls onOpen with the artwork and the image button on an image click', async () => {
+    const onOpen = vi.fn()
+    const { container } = render(<ArtworkCard artwork={artwork} onOpen={onOpen} />)
+
+    await userEvent.click(container.querySelector('img') as HTMLImageElement)
+
+    expect(onOpen).toHaveBeenCalledExactlyOnceWith(artwork, screen.getByRole('button'))
+  })
+
+  it('opens from the "No image" placeholder', async () => {
+    const onOpen = vi.fn()
+    render(<ArtworkCard artwork={{ ...artwork, image_id: null, imageUrl: null }} onOpen={onOpen} />)
+
+    await userEvent.click(screen.getByText('No image'))
+
+    expect(onOpen).toHaveBeenCalledOnce()
+  })
+
+  it('does not open on a click on the title or the fields', async () => {
+    const user = userEvent.setup()
     const onOpen = vi.fn()
     render(<ArtworkCard artwork={artwork} onOpen={onOpen} />)
 
-    await userEvent.click(screen.getByRole('button'))
+    await user.click(screen.getByText('Nighthawks'))
+    await user.click(screen.getByText('Edward Hopper'))
+    await user.click(screen.getByText('1942'))
 
-    expect(onOpen).toHaveBeenCalledExactlyOnceWith(artwork, screen.getByRole('button'))
+    expect(onOpen).not.toHaveBeenCalled()
   })
 
   it('opens from the keyboard with Enter and Space', async () => {
