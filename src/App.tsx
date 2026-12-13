@@ -10,10 +10,11 @@ import { Pagination } from './components/Pagination'
 import { SearchForm } from './components/SearchForm'
 import { ThemeToggle } from './components/ThemeToggle'
 import { useArtworks } from './hooks/useArtworks'
-import { useCardLimit } from './hooks/useCardLimit'
 import { useRandomArtwork } from './hooks/useRandomArtwork'
-import { pageForLimit } from './utils/pagination'
 import { buildUrlSearch, readUrlState } from './utils/urlState'
+
+/** Cards on one page of search results, the same for every screen width: a resize sends no request. */
+const PAGE_SIZE = 4
 
 /** Puts the query and the page into the address bar: a new history entry, or in place of the current one. */
 function writeUrl(query: string, page: number, mode: 'push' | 'replace') {
@@ -31,10 +32,9 @@ function Home({ onOpen }: { onOpen: (artwork: Artwork, trigger: HTMLElement) => 
 }
 
 function App() {
-  const limit = useCardLimit()
   // Query and page start from the URL. `id` changes on every submit and Back/Forward, so the same
-  // query fetches again (e.g. after an error). `limit` is the page size the page number was set for.
-  const [view, setView] = useState(() => ({ ...readUrlState(window.location.search), id: 0, limit }))
+  // query fetches again (e.g. after an error).
+  const [view, setView] = useState(() => ({ ...readUrlState(window.location.search), id: 0 }))
   // Remounts the search form on Back/Forward so the field shows the query from the URL.
   const [formKey, setFormKey] = useState(0)
 
@@ -42,18 +42,15 @@ function App() {
   const [selected, setSelected] = useState<{ artwork: Artwork; trigger: HTMLElement } | null>(null)
 
   // Set during render, so no request goes out for a page number that is about to change:
-  // - the page size changed with the screen width: move to the page with the first card shown so far;
   // - the search API refuses pages past its first 1000 results (HTTP 403): never ask for one;
   // - without a query there are no pages: the home page shows a random artwork.
-  let page = view.limit === limit ? view.page : pageForLimit(view.page, view.limit, limit)
-  if (view.query) page = Math.min(page, maxSearchPages(limit))
-  else page = 1
-  if (page !== view.page || limit !== view.limit) setView({ ...view, page, limit })
+  const page = view.query ? Math.min(view.page, maxSearchPages(PAGE_SIZE)) : 1
+  if (page !== view.page) setView({ ...view, page })
 
   const search = useMemo(() => ({ query: view.query, id: view.id }), [view.query, view.id])
-  const state = useArtworks(limit, search, view.page)
+  const state = useArtworks(PAGE_SIZE, search, view.page)
 
-  // Keeps the URL in step after changes that add no history entry (resize, page past the end).
+  // Keeps the URL in step after changes that add no history entry (page past the end).
   useEffect(() => writeUrl(view.query, view.page, 'replace'), [view.query, view.page])
 
   useEffect(() => {
@@ -137,7 +134,7 @@ function App() {
           <EmptyMessage query={view.query} />
         )}
         {state.status === 'success' && state.artworks.length > 0 && (
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-4">
             {state.artworks.map((artwork) => (
               <ArtworkCard
                 key={artwork.id}

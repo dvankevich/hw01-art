@@ -72,7 +72,7 @@ function lastSearch(fetchMock: ReturnType<typeof mockApi>): URL {
 /** Titles of the cards on screen. */
 function cardTitles(): string[] {
   return screen.getAllByRole('button', { name: /Artwork \d/ }).map((card) => {
-    const match = /Artwork \d+/.exec(card.textContent ?? '')
+    const match = /Artwork \d+/.exec(card.getAttribute('aria-label') ?? '')
     return match ? match[0] : ''
   })
 }
@@ -88,7 +88,6 @@ function popTo(url: string) {
 const scrollTo = vi.fn()
 
 beforeEach(() => {
-  mockMatchMedia(40) // 2 columns × 3 rows = 6 cards
   window.history.replaceState(null, '', '/')
   scrollTo.mockReset()
   vi.stubGlobal('scrollTo', scrollTo) // jsdom does not implement scrolling
@@ -242,7 +241,7 @@ describe('App', () => {
       const url = lastSearch(fetchMock)
       expect(url.pathname).toBe('/api/aic/artworks/search')
       expect(url.searchParams.get('query[match][title]')).toBe('lilies')
-      expect(url.searchParams.get('limit')).toBe('6')
+      expect(url.searchParams.get('limit')).toBe('4')
       expect(window.location.search).toBe('?q=lilies')
     })
 
@@ -299,27 +298,20 @@ describe('App', () => {
   describe('pagination', () => {
     it('shows the page buttons and opens the next page', async () => {
       const user = userEvent.setup()
-      const fetchMock = mockApi() // 10 pages of 6
+      const fetchMock = mockApi() // 15 pages of 4
       window.history.replaceState(null, '', '/?q=cat')
       render(<App />)
       await screen.findByRole('button', { name: /Artwork 1/ })
 
       expect(lastSearch(fetchMock).searchParams.get('page')).toBe('1')
       expect(screen.getByRole('button', { name: 'Page 1' })).toHaveAttribute('aria-current', 'page')
-      expect(screen.getByRole('button', { name: 'Page 10' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Page 15' })).toBeInTheDocument()
       expect(screen.getByRole('button', { name: '‹ Prev' })).toBeDisabled()
 
       await user.click(screen.getByRole('button', { name: 'Next ›' }))
 
       expect(await screen.findByRole('button', { name: /Artwork 7/ })).toBeInTheDocument()
-      expect(cardTitles()).toEqual([
-        'Artwork 7',
-        'Artwork 8',
-        'Artwork 9',
-        'Artwork 10',
-        'Artwork 11',
-        'Artwork 12',
-      ])
+      expect(cardTitles()).toEqual(['Artwork 5', 'Artwork 6', 'Artwork 7', 'Artwork 8'])
       expect(lastSearch(fetchMock).searchParams.get('page')).toBe('2')
       expect(lastSearch(fetchMock).searchParams.get('query[match][title]')).toBe('cat')
       expect(window.location.search).toBe('?q=cat&page=2')
@@ -340,7 +332,7 @@ describe('App', () => {
       const fetchMock = mockApi({ results: (title) => (title === 'dog' ? artworks(8, 101) : artworks(60)) })
       window.history.replaceState(null, '', '/?q=cat&page=3')
       render(<App />)
-      await screen.findByRole('button', { name: /Artwork 13/ })
+      await screen.findByRole('button', { name: /Artwork 9/ })
 
       await user.clear(screen.getByRole('searchbox'))
       await user.type(screen.getByRole('searchbox'), 'dog{Enter}')
@@ -355,7 +347,7 @@ describe('App', () => {
       window.history.replaceState(null, '', '/?q=cats&page=3')
       render(<App />)
 
-      expect(await screen.findByRole('button', { name: /Artwork 213/ })).toBeInTheDocument()
+      expect(await screen.findByRole('button', { name: /Artwork 209/ })).toBeInTheDocument()
       expect(screen.getByRole('searchbox')).toHaveValue('cats')
       expect(fetchMock).toHaveBeenCalledOnce()
       expect(lastSearch(fetchMock).searchParams.get('query[match][title]')).toBe('cats')
@@ -381,25 +373,22 @@ describe('App', () => {
       expect(screen.getByRole('button', { name: 'Page 2' })).toHaveAttribute('aria-current', 'page')
     })
 
-    it('keeps the first card on screen when the page size changes', async () => {
-      const media = mockMatchMedia(40) // 6 cards
+    it('keeps the cards and sends no request when the screen width changes', async () => {
+      const media = mockMatchMedia(30) // 1 column
       const fetchMock = mockApi()
-      window.history.replaceState(null, '', '/?q=cat&page=3') // cards 13–18
+      window.history.replaceState(null, '', '/?q=cat&page=3') // cards 9–12
       render(<App />)
-      await screen.findByRole('button', { name: /Artwork 13/ })
+      await screen.findByRole('button', { name: /Artwork 9/ })
 
-      act(() => media.setWidth(64)) // 3 columns → 9 cards: card 13 is on page 2 (10–18)
+      act(() => {
+        media.setWidth(96) // widest grid: 4 columns
+        window.dispatchEvent(new Event('resize'))
+      })
 
-      expect(await screen.findByRole('button', { name: /Artwork 10(?!\d)/ })).toBeInTheDocument()
-      expect(cardTitles()).toHaveLength(9)
-      expect(window.location.search).toBe('?q=cat&page=2')
-      // No request for page 3 with 9 cards on the way.
-      expect(
-        requests(fetchMock).map((url) => [url.searchParams.get('limit'), url.searchParams.get('page')]),
-      ).toEqual([
-        ['6', '3'],
-        ['9', '2'],
-      ])
+      expect(cardTitles()).toEqual(['Artwork 9', 'Artwork 10', 'Artwork 11', 'Artwork 12'])
+      expect(window.location.search).toBe('?q=cat&page=3')
+      expect(fetchMock).toHaveBeenCalledOnce()
+      expect(lastSearch(fetchMock).searchParams.get('limit')).toBe('4')
     })
 
     it('never requests a search page past the first 1000 results', async () => {
@@ -407,42 +396,28 @@ describe('App', () => {
       window.history.replaceState(null, '', '/?q=cat&page=999')
       render(<App />)
 
-      // floor(1000 / 6) = 166: cards 991–996.
-      expect(await screen.findByRole('button', { name: /Artwork 991/ })).toBeInTheDocument()
+      // floor(1000 / 4) = 250: cards 997–1000.
+      expect(await screen.findByRole('button', { name: /Artwork 997/ })).toBeInTheDocument()
       expect(fetchMock).toHaveBeenCalledOnce()
-      expect(lastSearch(fetchMock).searchParams.get('page')).toBe('166')
-      expect(window.location.search).toBe('?q=cat&page=166')
+      expect(lastSearch(fetchMock).searchParams.get('page')).toBe('250')
+      expect(window.location.search).toBe('?q=cat&page=250')
       expect(screen.getByRole('button', { name: 'Next ›' })).toBeDisabled()
     })
 
     it('goes back to the page in the URL from a search with no results', async () => {
       const user = userEvent.setup()
       mockApi({ results: (title) => (title === 'zzzz' ? [] : artworks(60)) })
-      window.history.replaceState(null, '', '/?q=cat&page=5') // cards 25–30
+      window.history.replaceState(null, '', '/?q=cat&page=5') // cards 17–20
       render(<App />)
-      await screen.findByRole('button', { name: /Artwork 25/ })
+      await screen.findByRole('button', { name: /Artwork 17/ })
       await user.clear(screen.getByRole('searchbox'))
       await user.type(screen.getByRole('searchbox'), 'zzzz{Enter}')
       await screen.findByText('No artworks found for "zzzz".')
 
       popTo('/?q=cat&page=5')
 
-      expect(await screen.findByRole('button', { name: /Artwork 25/ })).toBeInTheDocument()
+      expect(await screen.findByRole('button', { name: /Artwork 17/ })).toBeInTheDocument()
       expect(window.location.search).toBe('?q=cat&page=5')
-    })
-
-    it('keeps the first card when the page size grows on a deep search page', async () => {
-      const media = mockMatchMedia(40) // 6 cards
-      const fetchMock = mockApi({ results: () => artworks(1200) })
-      window.history.replaceState(null, '', '/?q=cat&page=160') // cards 955–960
-      render(<App />)
-      await screen.findByRole('button', { name: /Artwork 955/ })
-
-      act(() => media.setWidth(96)) // 5 columns → 15 cards: card 955 is on page 64 (946–960)
-
-      expect(await screen.findByRole('button', { name: /Artwork 946/ })).toBeInTheDocument()
-      expect(lastSearch(fetchMock).searchParams.get('page')).toBe('64')
-      expect(window.location.search).toBe('?q=cat&page=64')
     })
 
     it('closes the open artwork when the browser goes back', async () => {
@@ -462,13 +437,13 @@ describe('App', () => {
     })
 
     it('moves to the last page when the page in the URL is past the end', async () => {
-      const fetchMock = mockApi({ results: () => artworks(20) }) // 4 pages of 6
+      const fetchMock = mockApi({ results: () => artworks(20) }) // 5 pages of 4
       window.history.replaceState(null, '', '/?q=cat&page=99')
       render(<App />)
 
       expect(await screen.findByRole('button', { name: /Artwork 19/ })).toBeInTheDocument()
-      expect(lastSearch(fetchMock).searchParams.get('page')).toBe('4')
-      expect(window.location.search).toBe('?q=cat&page=4')
+      expect(lastSearch(fetchMock).searchParams.get('page')).toBe('5')
+      expect(window.location.search).toBe('?q=cat&page=5')
     })
   })
 })

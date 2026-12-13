@@ -20,8 +20,3 @@ export function getPageItems(current: number, total: number): PageItem[] {
   }
   return items
 }
-
-/** The page that holds the first card of `page` after the page size changes from `oldLimit` to `newLimit`. */
-export function pageForLimit(page: number, oldLimit: number, newLimit: number): number {
-  return Math.floor(((page - 1) * oldLimit) / newLimit) + 1
-}
