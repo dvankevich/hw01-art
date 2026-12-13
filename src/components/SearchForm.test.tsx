@@ -25,6 +25,16 @@ describe('SearchForm', () => {
     expect(onSearch).toHaveBeenCalledExactlyOnceWith('')
   })
 
+  it('starts with the initial query', async () => {
+    const user = userEvent.setup()
+    const onSearch = vi.fn()
+    render(<SearchForm onSearch={onSearch} initialQuery="cats" />)
+
+    expect(screen.getByRole('searchbox')).toHaveValue('cats')
+    await user.click(screen.getByRole('button', { name: 'Search' }))
+    expect(onSearch).toHaveBeenCalledExactlyOnceWith('cats')
+  })
+
   it('is inside a <search> element', () => {
     // Testing Library does not map <search> to the search role yet, so query the tag.
     const { container } = render(<SearchForm onSearch={vi.fn()} />)

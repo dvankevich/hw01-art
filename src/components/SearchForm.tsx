@@ -1,7 +1,13 @@
 import { type FormEvent, useState } from 'react'
 
-export function SearchForm({ onSearch }: { onSearch: (query: string) => void }) {
-  const [text, setText] = useState('')
+interface SearchFormProps {
+  onSearch: (query: string) => void
+  /** Text the field starts with. Remount the form (with `key`) to apply a new value. */
+  initialQuery?: string
+}
+
+export function SearchForm({ onSearch, initialQuery = '' }: SearchFormProps) {
+  const [text, setText] = useState(initialQuery)
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()

@@ -64,7 +64,23 @@ interface ApiConfig {
 
 interface ArtworksResponse {
   data: ApiArtwork[]
+  pagination?: { total_pages?: number }
   config?: ApiConfig
+}
+
+/** One page of artworks and the number of pages the app can request. */
+export interface ArtworksPage {
+  artworks: Artwork[]
+  totalPages: number
+}
+
+// The search endpoint answers HTTP 403 ("You have requested too many results") when
+// page × limit is over 1000. The list endpoint has no such limit.
+export const MAX_SEARCH_RESULTS = 1000
+
+/** The last search page the API serves for this page size. */
+export function maxSearchPages(limit: number): number {
+  return Math.floor(MAX_SEARCH_RESULTS / limit)
 }
 
 interface ArtworkDetailResponse {
@@ -120,31 +136,44 @@ async function requestJson<T>(url: string, signal?: AbortSignal): Promise<T> {
   return (await response.json()) as T
 }
 
-/** Fetches a list of artworks and adds `imageUrl`. Throws on a non-OK response. */
-async function requestArtworks(url: string, signal?: AbortSignal): Promise<Artwork[]> {
+/**
+ * Fetches one page of artworks and adds `imageUrl`. `totalPages` is at least 1 and at most
+ * `maxPages`. Throws on a non-OK response.
+ */
+async function requestArtworks(
+  url: string,
+  maxPages: number,
+  signal?: AbortSignal,
+): Promise<ArtworksPage> {
   const body = await requestJson<ArtworksResponse>(url, signal)
-  return body.data.map((artwork) => ({
-    ...artwork,
-    imageUrl: buildImageUrl(artwork.image_id, body.config),
-  }))
+  const totalPages = Math.min(body.pagination?.total_pages ?? 1, maxPages)
+  return {
+    artworks: body.data.map((artwork) => ({
+      ...artwork,
+      imageUrl: buildImageUrl(artwork.image_id, body.config),
+    })),
+    totalPages: Math.max(totalPages, 1),
+  }
 }
 
-export function fetchArtworks(limit: number, signal?: AbortSignal): Promise<Artwork[]> {
-  return requestArtworks(`${API_URL}?limit=${limit}&fields=${FIELDS}`, signal)
+export function fetchArtworks(limit: number, page: number, signal?: AbortSignal): Promise<ArtworksPage> {
+  return requestArtworks(`${API_URL}?limit=${limit}&page=${page}&fields=${FIELDS}`, Infinity, signal)
 }
 
 /** Searches artworks by title only (Elasticsearch `match` query on the `title` field). */
 export function searchArtworks(
   title: string,
   limit: number,
+  page: number,
   signal?: AbortSignal,
-): Promise<Artwork[]> {
+): Promise<ArtworksPage> {
   const params = new URLSearchParams({
     'query[match][title]': title,
     limit: String(limit),
+    page: String(page),
     fields: FIELDS,
   })
-  return requestArtworks(`${SEARCH_URL}?${params}`, signal)
+  return requestArtworks(`${SEARCH_URL}?${params}`, maxSearchPages(limit), signal)
 }
 
 /** Fetches one artwork with the fields for the detail modal and adds `imageUrl`. */
