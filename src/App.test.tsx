@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
@@ -186,6 +186,44 @@ describe('App', () => {
       expect(await screen.findByRole('button', { name: /Featured 2/ })).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: /Artwork \d/ })).toBeNull()
       expect(screen.getByRole('searchbox')).toHaveValue('')
+    })
+  })
+
+  describe('header', () => {
+    it('holds the logo link, the search form and the theme toggle', () => {
+      mockApi()
+      render(<App />)
+
+      const header = screen.getByRole('banner')
+      expect(within(header).getByRole('link', { name: 'Artworks' })).toHaveAttribute('href', '/')
+      expect(within(header).getByRole('searchbox', { name: 'Search by title' })).toBeInTheDocument()
+      expect(within(header).getByRole('button', { name: /Switch to/ })).toBeInTheDocument()
+    })
+
+    it('goes to the home page from the search results with the logo', async () => {
+      const user = userEvent.setup()
+      mockApi()
+      window.history.replaceState(null, '', '/?q=cat&page=2')
+      render(<App />)
+      await screen.findByRole('button', { name: /Artwork 7/ })
+
+      await user.click(screen.getByRole('link', { name: 'Artworks' }))
+
+      expect(await screen.findByRole('button', { name: /Featured 1/ })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /Artwork \d/ })).toBeNull()
+      expect(window.location.search).toBe('')
+      expect(screen.getByRole('searchbox')).toHaveValue('')
+    })
+
+    it('leaves a modified click on the logo to the browser (new tab)', () => {
+      mockApi()
+      window.history.replaceState(null, '', '/?q=cat')
+      render(<App />)
+
+      const notPrevented = fireEvent.click(screen.getByRole('link', { name: 'Artworks' }), { ctrlKey: true })
+
+      expect(notPrevented).toBe(true)
+      expect(window.location.search).toBe('?q=cat')
     })
   })
 

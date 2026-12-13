@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { type MouseEvent, useEffect, useMemo, useState } from 'react'
 import { type Artwork, maxSearchPages } from './api/artworks'
 import { ArtworkCard } from './components/ArtworkCard'
 import { ArtworkModal } from './components/ArtworkModal'
@@ -84,6 +84,16 @@ function App() {
     setView((prev) => ({ ...prev, query, page: 1, id: prev.id + 1 }))
   }
 
+  /** The logo link: goes to the home page without a reload. A modified click (new tab) keeps its default. */
+  function handleHomeClick(event: MouseEvent<HTMLAnchorElement>) {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
+    writeUrl('', 1, 'push')
+    setView((prev) => ({ ...prev, query: '', page: 1, id: prev.id + 1 }))
+    // Clears the search field.
+    setFormKey((key) => key + 1)
+  }
+
   function handlePageChange(page: number) {
     writeUrl(view.query, page, 'push')
     setView((prev) => ({ ...prev, page }))
@@ -93,18 +103,31 @@ function App() {
   return (
     <div className="min-h-screen bg-stone-50 dark:bg-stone-900">
       <header className="border-b border-stone-200 bg-white dark:border-stone-700 dark:bg-stone-800">
-        <div className="mx-auto flex max-w-[1800px] items-center justify-between gap-4 px-4 py-6">
-          <div>
-            <h1 className="text-2xl font-bold text-stone-900 dark:text-stone-100">Artworks</h1>
+        {/* Narrow screens: logo and theme toggle on the first row, search on its own row below. */}
+        <div className="mx-auto flex max-w-[1800px] flex-wrap items-center gap-4 px-4 py-6">
+          <div className="shrink-0">
+            <h1 className="text-2xl font-bold text-stone-900 dark:text-stone-100">
+              <a
+                href="/"
+                onClick={handleHomeClick}
+                className="rounded hover:text-stone-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-400 dark:hover:text-stone-300"
+              >
+                Artworks
+              </a>
+            </h1>
             <p className="text-stone-600 dark:text-stone-400">
               From the Art Institute of Chicago collection
             </p>
           </div>
-          <ThemeToggle />
+          <div className="order-last w-full md:order-none md:mx-auto md:w-auto md:max-w-xl md:flex-1">
+            <SearchForm key={formKey} initialQuery={view.query} onSearch={handleSearch} />
+          </div>
+          <div className="ml-auto md:ml-0">
+            <ThemeToggle />
+          </div>
         </div>
       </header>
       <main className="mx-auto max-w-[1800px] px-4 py-8">
-        <SearchForm key={formKey} initialQuery={view.query} onSearch={handleSearch} />
         {state.status === 'idle' && (
           <Home onOpen={(artwork, trigger) => setSelected({ artwork, trigger })} />
         )}

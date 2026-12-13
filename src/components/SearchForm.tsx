@@ -15,8 +15,8 @@ export function SearchForm({ onSearch, initialQuery = '' }: SearchFormProps) {
   }
 
   return (
-    <search className="mb-8 block">
-      <form onSubmit={handleSubmit} className="flex max-w-xl gap-2">
+    <search className="block">
+      <form onSubmit={handleSubmit} className="flex w-full gap-2">
         <input
           type="search"
           value={text}
