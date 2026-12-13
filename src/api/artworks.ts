@@ -156,8 +156,34 @@ async function requestArtworks(
   }
 }
 
-export function fetchArtworks(limit: number, page: number, signal?: AbortSignal): Promise<ArtworksPage> {
-  return requestArtworks(`${API_URL}?limit=${limit}&page=${page}&fields=${FIELDS}`, Infinity, signal)
+// Filters for the random artwork: public domain, with an image of known size.
+const RANDOM_FILTERS: Array<[string, string]> = [
+  ['[term][is_public_domain]', 'true'],
+  ['[exists][field]', 'image_id'],
+  ['[exists][field]', 'thumbnail.width'],
+  ['[exists][field]', 'thumbnail.height'],
+]
+
+/**
+ * Fetches one random artwork: Elasticsearch `function_score` with `random_score`, as in the
+ * AIC docs, sent as GET bracket parameters (the production proxy forwards only GET).
+ * The same `seed` returns the same artwork. Throws when nothing matches or on a non-OK response.
+ */
+export async function fetchRandomArtwork(seed: number, signal?: AbortSignal): Promise<Artwork> {
+  const params = new URLSearchParams()
+  RANDOM_FILTERS.forEach(([path, value], index) => {
+    params.set(`query[function_score][query][bool][filter][${index}]${path}`, value)
+  })
+  params.set('query[function_score][boost_mode]', 'replace')
+  params.set('query[function_score][random_score][field]', 'id')
+  params.set('query[function_score][random_score][seed]', String(seed))
+  params.set('boost', 'false')
+  params.set('limit', '1')
+  params.set('fields', FIELDS)
+
+  const [artwork] = (await requestArtworks(`${SEARCH_URL}?${params}`, 1, signal)).artworks
+  if (!artwork) throw new Error('No artworks to show')
+  return artwork
 }
 
 /** Searches artworks by title only (Elasticsearch `match` query on the `title` field). */

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { type Artwork, fetchArtworks, searchArtworks } from '../api/artworks'
+import { type Artwork, searchArtworks } from '../api/artworks'
 
 export type ArtworksState =
+  | { status: 'idle' }
   | { status: 'loading' }
   | { status: 'error'; message: string }
   | { status: 'success'; artworks: Artwork[]; totalPages: number }
@@ -20,22 +21,20 @@ interface Result {
 }
 
 /**
- * Loads a page of the catalog, or of the title search when `search.query` is not empty.
- * Returns `loading` until the result for the current arguments arrives, never an older result.
+ * Loads a page of the title search. An empty query loads nothing and returns `idle`.
+ * Otherwise returns `loading` until the result for the current arguments arrives, never an older result.
  */
 export function useArtworks(limit: number, search: Search, page: number): ArtworksState {
   const [result, setResult] = useState<Result | null>(null)
 
+  const title = search.query.trim()
+
   useEffect(() => {
+    if (!title) return
     const controller = new AbortController()
     const setState = (state: ArtworksState) => setResult({ limit, search, page, state })
 
-    const title = search.query.trim()
-    const request = title
-      ? searchArtworks(title, limit, page, controller.signal)
-      : fetchArtworks(limit, page, controller.signal)
-
-    request
+    searchArtworks(title, limit, page, controller.signal)
       .then(({ artworks, totalPages }) => {
         if (controller.signal.aborted) return
         setState({ status: 'success', artworks, totalPages })
@@ -47,8 +46,9 @@ export function useArtworks(limit: number, search: Search, page: number): Artwor
       })
 
     return () => controller.abort()
-  }, [limit, search, page])
+  }, [title, limit, search, page])
 
+  if (!title) return { status: 'idle' }
   const current =
     result !== null && result.limit === limit && result.search === search && result.page === page
   return current ? result.state : { status: 'loading' }

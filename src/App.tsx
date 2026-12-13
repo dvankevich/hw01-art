@@ -4,12 +4,14 @@ import { ArtworkCard } from './components/ArtworkCard'
 import { ArtworkModal } from './components/ArtworkModal'
 import { EmptyMessage } from './components/EmptyMessage'
 import { ErrorMessage } from './components/ErrorMessage'
+import { FeaturedArtwork } from './components/FeaturedArtwork'
 import { Loader } from './components/Loader'
 import { Pagination } from './components/Pagination'
 import { SearchForm } from './components/SearchForm'
 import { ThemeToggle } from './components/ThemeToggle'
 import { useArtworks } from './hooks/useArtworks'
 import { useCardLimit } from './hooks/useCardLimit'
+import { useRandomArtwork } from './hooks/useRandomArtwork'
 import { pageForLimit } from './utils/pagination'
 import { buildUrlSearch, readUrlState } from './utils/urlState'
 
@@ -20,6 +22,12 @@ function writeUrl(query: string, page: number, mode: 'push' | 'replace') {
   const url = `${window.location.pathname}${search}`
   if (mode === 'push') window.history.pushState(null, '', url)
   else window.history.replaceState(null, '', url)
+}
+
+/** The home page: a random artwork. Mounted only without a query, so each visit loads a new one. */
+function Home({ onOpen }: { onOpen: (artwork: Artwork, trigger: HTMLElement) => void }) {
+  const { state, next } = useRandomArtwork()
+  return <FeaturedArtwork state={state} onNext={next} onOpen={onOpen} />
 }
 
 function App() {
@@ -35,9 +43,11 @@ function App() {
 
   // Set during render, so no request goes out for a page number that is about to change:
   // - the page size changed with the screen width: move to the page with the first card shown so far;
-  // - the search API refuses pages past its first 1000 results (HTTP 403): never ask for one.
+  // - the search API refuses pages past its first 1000 results (HTTP 403): never ask for one;
+  // - without a query there are no pages: the home page shows a random artwork.
   let page = view.limit === limit ? view.page : pageForLimit(view.page, view.limit, limit)
   if (view.query) page = Math.min(page, maxSearchPages(limit))
+  else page = 1
   if (page !== view.page || limit !== view.limit) setView({ ...view, page, limit })
 
   const search = useMemo(() => ({ query: view.query, id: view.id }), [view.query, view.id])
@@ -95,6 +105,9 @@ function App() {
       </header>
       <main className="mx-auto max-w-[1800px] px-4 py-8">
         <SearchForm key={formKey} initialQuery={view.query} onSearch={handleSearch} />
+        {state.status === 'idle' && (
+          <Home onOpen={(artwork, trigger) => setSelected({ artwork, trigger })} />
+        )}
         {state.status === 'loading' && <Loader />}
         {state.status === 'error' && <ErrorMessage message={state.message} />}
         {state.status === 'success' && state.artworks.length === 0 && (
